@@ -37,8 +37,8 @@
   $start->setTimeZone($tz);
   $end->setTimeZone($tz);
   $first = $start->format('Y-m');
-  if($first_stats_year && $first_stats_year < (int)$start->format('Y'))
-    $first = $first_stats_year.'-01';
+  if($first_data_month && $first_data_month < $first)
+    $first = $first_data_month;
 ?>
 <div id="calendar" data-first="{{ $first }}">
   <div class="cal-bar">

@@ -88,14 +88,13 @@ class Controller
     if(!$db)
       return redirect('/');
 
-    // The calendar starts at the earliest year with stats, which can be before
-    // the database was created here if older data was imported
-    $years = (new \App\Stats\Queries($db->id))->years();
+    // Imported points can be older than the database, even within the same year.
+    $firstDay = DB::table('stats_shards')->where('database_id', $db->id)->min('shard_date');
 
     return view('map', [
       'displayURL' => self::displayURL(),
       'database' => $db,
-      'first_stats_year' => $years ? min($years) : null,
+      'first_data_month' => $firstDay ? substr($firstDay, 0, 7) : null,
       'menu' => database_menu($db),
       'range_from' => $request->input('from') ?: '',
       'range_to' => $request->input('to') ?: '',
