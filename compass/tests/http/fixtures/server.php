@@ -5,7 +5,7 @@
 // authorization and token endpoints. Every request is appended to $FIXTURE_LOG as JSON so the
 // harness can check what Compass sent.
 
-$base = 'http://127.0.0.1:18280';
+$base = getenv('FIXTURE_BASE') ?: 'http://127.0.0.1:18280';
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 $body = file_get_contents('php://input');
@@ -55,6 +55,13 @@ switch($path) {
     respond(200, "<!doctype html><html><body>No endpoints here</body></html>\n", 'text/html');
 
   case '/auth':
+    if($method == 'GET') {
+      $redirect = $_GET['redirect_uri'] ?? '';
+      if($redirect != getenv('BASE_URL').'auth/callback')
+        respond(400, ['error' => 'invalid_redirect_uri']);
+      header('Location: '.$redirect.'?'.http_build_query(['code' => 'fixture-code', 'state' => $_GET['state'] ?? '']));
+      exit;
+    }
     // Authorization code verification (POST from the client)
     parse_str($body, $params);
     if(($params['code'] ?? '') != 'fixture-code')

@@ -109,8 +109,13 @@ class Queries {
       ->join('geo_cities AS c', 'c.id', '=', 'd.city_id')
       ->groupBy('d.city_id', 'c.name', 'c.country', 'c.admin1', 'c.lat', 'c.lng')
       ->orderByRaw('days DESC, hours DESC')
-      ->selectRaw('d.city_id AS id, c.name, c.country, c.admin1, c.lat, c.lng, COUNT(*) AS days, ROUND(SUM(d.stopped_s) / 3600) AS hours')
-      ->get()->map(fn($row) => (array)$row)->all();
+      ->selectRaw('d.city_id AS id, c.name, c.country, c.admin1, c.lat, c.lng, COUNT(*) AS days, ROUND(SUM(d.stopped_s) / 3600.0) AS hours')
+      ->get()->map(function($row) {
+        $row->lat = number_format((float)$row->lat, 5, '.', '');
+        $row->lng = number_format((float)$row->lng, 5, '.', '');
+        $row->hours = (string)$row->hours;
+        return (array)$row;
+      })->all();
   }
 
   // Days spent entirely away from the city the most days were spent in
@@ -183,15 +188,15 @@ class Queries {
 
     $countries = DB::table('stats_day_places')->where('database_id', $this->databaseId)
       ->whereBetween('local_date', ["$year-01-01", "$year-12-31"])->where('country', '<>', '')
-      ->groupByRaw('MONTH(local_date)')->selectRaw('MONTH(local_date) AS m, COUNT(DISTINCT country) AS n')->pluck('n', 'm');
+      ->groupByRaw('CAST(SUBSTR(local_date, 6, 2) AS INTEGER)')->selectRaw('CAST(SUBSTR(local_date, 6, 2) AS INTEGER) AS m, COUNT(DISTINCT country) AS n')->pluck('n', 'm');
     foreach($countries as $m => $n)
       $months[$m]['countries'] = (int)$n;
 
     $cities = DB::query()->fromSub($this->cityDays()->whereBetween('local_date', ["$year-01-01", "$year-12-31"]), 'd')
       ->join('geo_cities AS c', 'c.id', '=', 'd.city_id')
-      ->groupByRaw('MONTH(d.local_date), d.city_id, c.name, c.country')
+      ->groupByRaw('CAST(SUBSTR(d.local_date, 6, 2) AS INTEGER), d.city_id, c.name, c.country')
       ->orderByRaw('m, days DESC, c.name')
-      ->selectRaw('MONTH(d.local_date) AS m, c.name, c.country, COUNT(*) AS days')->get();
+      ->selectRaw('CAST(SUBSTR(d.local_date, 6, 2) AS INTEGER) AS m, c.name, c.country, COUNT(*) AS days')->get();
     foreach($cities as $row) {
       $months[$row->m]['cities']++;
       if(count($months[$row->m]['top_cities']) < 5)
@@ -263,7 +268,7 @@ class Queries {
   // Years that have any stats, newest first
   public function years(): array {
     return DB::table('stats_days')->where('database_id', $this->databaseId)
-      ->selectRaw('DISTINCT YEAR(local_date) AS y')->orderByDesc('y')->pluck('y')->map(fn($y) => (int)$y)->all();
+      ->selectRaw('DISTINCT CAST(SUBSTR(local_date, 1, 4) AS INTEGER) AS y')->orderByDesc('y')->pluck('y')->map(fn($y) => (int)$y)->all();
   }
 
   // How many day files there are and how many have been processed

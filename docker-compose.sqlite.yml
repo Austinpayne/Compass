@@ -1,0 +1,57 @@
+x-compass: &compass
+  build: .
+  image: compass-sqlite
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    APP_ENV: production
+    APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+    DB_CONNECTION: sqlite
+    DB_DATABASE: /data/compass.sqlite
+    QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    STORAGE_DIR: /data/
+    LOG_CHANNEL: stderr
+    SESSION_LIFETIME: ${SESSION_LIFETIME:-500000}
+  volumes:
+    - compass-data:/data
+
+x-depends: &depends
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  migrate:
+    <<: *compass
+    restart: "no"
+    command: >-
+      sh -ec 'touch /data/compass.sqlite;
+      [ "$(sqlite3 /data/compass.sqlite ".tables jobs")" = jobs ] || php artisan queue:table;
+      [ "$(sqlite3 /data/compass.sqlite ".tables cache")" = cache ] || php artisan cache:table;
+      php artisan migrate --force'
+
+  web:
+    <<: [*compass, *depends]
+    ports:
+      - "${COMPASS_BIND:-127.0.0.1}:${COMPASS_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  queue:
+    <<: [*compass, *depends]
+    command: php -d memory_limit=512M artisan queue:work --queue=compass --sleep=3 --tries=1 --timeout=60 --max-time=3600
+    stop_signal: SIGTERM
+    stop_grace_period: 75s
+
+  stats:
+    <<: [*compass, *depends]
+    command: php -d memory_limit=512M artisan queue:work --queue=compass-stats,compass-backfill --sleep=3 --tries=1 --timeout=60 --max-time=3600
+    stop_signal: SIGTERM
+    stop_grace_period: 75s
+
+volumes:
+  compass-data:

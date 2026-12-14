@@ -7,6 +7,8 @@ use App\Stats\Geo\MysqlCityIndex;
 use App\Stats\Geo\PlaceResolver;
 use App\Stats\PointReader;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 
 // Runs a database's fences over newly arrived points, and saves the new
 // state and the events.
@@ -25,12 +27,16 @@ class Runner {
     $now ??= microtime(true);
     $lock = 'compass-geofence-'.$databaseId;
     // Two batches of points must not be worked through at the same time
-    if(!DB::selectOne('SELECT GET_LOCK(?, 5) AS locked', [$lock])->locked)
+    $lock = Cache::lock($lock, 600);
+    try {
+      $lock->block(5);
+    } catch(LockTimeoutException $e) {
       return [];
+    }
     try {
       return self::locked($databaseId, $points, $now);
     } finally {
-      DB::select('SELECT RELEASE_LOCK(?)', [$lock]);
+      $lock->release();
     }
   }
 
@@ -205,8 +211,12 @@ class Runner {
     // The slow part is done. Points that arrived meanwhile are picked up
     // with new points held back, so none falls between this and them.
     $lock = 'compass-geofence-'.$database->id;
-    if(!DB::selectOne('SELECT GET_LOCK(?, 30) AS locked', [$lock])->locked)
+    $lock = Cache::lock($lock, 600);
+    try {
+      $lock->block(30);
+    } catch(LockTimeoutException $e) {
       throw new \RuntimeException('The places of '.$database->name.' are busy, try again');
+    }
     try {
       // A new reader, because the first one remembers the files it has read
       $reader = new PointReader(config('compass.storage_dir').$database->name);
@@ -280,7 +290,7 @@ class Runner {
         DB::table('databases')->where('id', $database->id)->update(['geofence_cursor' => json_encode($cursor)]);
       });
     } finally {
-      DB::select('SELECT RELEASE_LOCK(?)', [$lock]);
+      $lock->release();
     }
     return ['points' => $read, 'events' => $added, 'places' => count($fenceStates) + count($watchStates)];
   }

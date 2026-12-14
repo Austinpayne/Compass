@@ -3,8 +3,8 @@ FROM php:8.4-apache
 # curl, mbstring and xml are already built in; pcntl lets queue workers
 # finish the job in progress when the container stops
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libzip-dev unzip \
- && docker-php-ext-install pdo_mysql zip pcntl opcache \
+ && apt-get install -y --no-install-recommends libsqlite3-dev libzip-dev sqlite3 unzip \
+ && docker-php-ext-install pdo_mysql pdo_sqlite zip pcntl opcache \
  && rm -rf /var/lib/apt/lists/* \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
@@ -24,7 +24,7 @@ RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --pr
 COPY compass/ ./
 RUN composer dump-autoload --optimize --no-dev \
  && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs /data \
- && chown -R www-data:www-data storage bootstrap/cache /data
+ && chown -R www-data:www-data storage bootstrap/cache database/migrations /data
 
 ENV STORAGE_DIR=/data/ \
     LOG_CHANNEL=stderr \

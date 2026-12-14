@@ -31,7 +31,7 @@ Upgrading an existing install from the old Lumen version? See [UPGRADING.md](UPG
 ## Requirements
 
 * PHP 8.4 or above
-* MySQL or MariaDB (for user accounts, the list of databases and the stats derived from the location data, not for the location data itself)
+* MySQL, MariaDB or SQLite (for user accounts, the list of databases and the stats derived from the location data, not for the location data itself)
 
 ### PHP extensions
 
@@ -39,7 +39,7 @@ You'll need to make sure the following PHP extensions are installed. Typically t
 
 * curl
 * mbstring
-* pdo_mysql
+* pdo_mysql or pdo_sqlite, matching your database
 * xml
 * zip
 
@@ -97,12 +97,14 @@ try_files $uri /index.php?$args;
 For the job queue you will need one of the options Laravel supports. The two most likely options are an SQL database or Redis.
 You can find other supported options [here](https://laravel.com/docs/13.x/queues)
 
-If you're using the database queue driver (`QUEUE_CONNECTION=database` defined in `.env`), you'll need to create the migration for that table:
+If you're using the database queue driver (`QUEUE_CONNECTION=database` defined in `.env`), generate the jobs table migration once, then run migrations:
 
 ```
 $ php artisan queue:table
 $ php artisan migrate
 ```
+
+If you're also using the database cache store (`CACHE_STORE=database`), run `php artisan cache:table` once before `migrate`. The SQLite Docker Compose stack runs these commands automatically when the tables are missing.
 
 If you're using Redis, make sure you've installed the Redis server and set `QUEUE_CONNECTION=redis`. (The older names `QUEUE_DRIVER` and `CACHE_DRIVER` still work.)
 

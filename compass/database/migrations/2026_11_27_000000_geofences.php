@@ -32,7 +32,7 @@ return new class extends Migration
             // polygon: a GeoJSON Polygon or MultiPolygon geometry
             $table->longText('geojson')->nullable();
             // place: which level to watch for a change
-            $table->enum('place_level', ['city', 'region', 'country'])->nullable();
+            $table->enum('place_level', ['city', 'region', 'country', 'airport'])->nullable();
 
             // Where the device is now. For a place watch, "value" is the
             // current city id, region code (US.OR) or country code.

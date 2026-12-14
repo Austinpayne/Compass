@@ -93,7 +93,7 @@ class Geofences
     // city, region or country now left was entered
     $events = $query->select('geofence_events.*')->selectRaw(
       "(SELECT MAX(p.event_at) FROM geofence_events p WHERE p.geofence_id = geofence_events.geofence_id
-        AND p.type = IF(geofence_events.type = 'exit', 'enter', 'change') AND p.event_at < geofence_events.event_at) AS previous_at")
+        AND p.type = CASE WHEN geofence_events.type = 'exit' THEN 'enter' ELSE 'change' END AND p.event_at < geofence_events.event_at) AS previous_at")
       ->orderBy('event_at', 'desc')->orderBy('id', 'desc')->limit($limit)->get();
     $deliveries = DB::table('geofence_deliveries')->whereIn('event_id', $events->pluck('id'))->orderBy('id')->get()->groupBy('event_id');
     foreach($events as $event)

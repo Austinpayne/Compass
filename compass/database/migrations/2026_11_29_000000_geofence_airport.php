@@ -9,12 +9,14 @@ return new class extends Migration
 {
     public function up()
     {
-        DB::statement("ALTER TABLE geofences MODIFY place_level ENUM('city', 'region', 'country', 'airport') NULL");
+        if (DB::getDriverName() != 'sqlite')
+            DB::statement("ALTER TABLE geofences MODIFY place_level ENUM('city', 'region', 'country', 'airport') NULL");
     }
 
     public function down()
     {
         DB::table('geofences')->where('place_level', 'airport')->delete();
-        DB::statement("ALTER TABLE geofences MODIFY place_level ENUM('city', 'region', 'country') NULL");
+        if (DB::getDriverName() != 'sqlite')
+            DB::statement("ALTER TABLE geofences MODIFY place_level ENUM('city', 'region', 'country') NULL");
     }
 };

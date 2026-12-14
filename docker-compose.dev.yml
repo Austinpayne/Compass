@@ -1,0 +1,12 @@
+# Local browser login using the existing IndieAuth HTTP fixture.
+# Add this file after docker-compose.sqlite.yml; do not use it in production.
+services:
+  web:
+    environment:
+      ALLOW_NEW_USERS: "true"
+      FIXTURE_BASE: http://127.0.0.1:18280
+    volumes:
+      - ./compass/tests/http/fixtures/server.php:/tmp/fixture-server.php:ro
+    ports:
+      - "127.0.0.1:18280:18280"
+    command: sh -c 'php -S 0.0.0.0:18280 /tmp/fixture-server.php & apache2-foreground'
